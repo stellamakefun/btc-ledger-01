@@ -36,6 +36,15 @@
 // window run backwards and with its steps shuffled: the chosen parameters sit on a
 // plateau, not a cliff (see STRATEGY.md). Practice score 1.0373 BTC (final 1.0562,
 // worst drawdown 1.8%, 6 trades) against the momentum baseline's 0.6209.
+//
+// Revision (Dec 6, second pass): a 2-line confirmation was tested and rejected — it
+// lets noise trades through (shuffled-window score 0.9612 with 20 trades, vs 1.0042
+// with 2 trades at 3 lines), so the 3-line confirmation stays. Faster re-entry after
+// a guard exit, 40% sizing, a sharper 2-hour exit, a lower strong-buy threshold and
+// shorter/no end-of-window tail were all tested and none improved the practice score
+// without worsening a stress window, so the trading logic is unchanged. What changed
+// is the end-of-window tail: it is now WINDOW_STEPS - NO_BUY_TAIL instead of a
+// hardcoded step 280, so it tracks the window length instead of assuming it.
 
 const STEP_MS = 15 * 60_000;
 const PBTC = 10n ** 12n; // pBTC per BTC
@@ -47,7 +56,11 @@ const FEE_DEN = 10000n;
 const WARMUP = 32; // closes of history per asset before any trade
 const CONFIRM = 3; // consecutive lines the buy signal must hold before buying
 const COOL_STEPS = 16; // steps after a sell before the same asset may be bought again
-const NO_BUY_AFTER = 280; // step index: no new buys in the last 8 steps of the window
+const WINDOW_STEPS = 288; // steps in a replay window (rules fix the final at 288)
+const NO_BUY_TAIL = 8; // steps at the end of the window with no new buys: too little
+// time left to earn back the 0.3% fill fee plus the 0.3% closing fee. The cutoff is
+// WINDOW_STEPS - NO_BUY_TAIL, not a magic step number, so a window of a different
+// length only needs WINDOW_STEPS changed.
 const BUY_THR_32 = 0.015; // 8-hour log-return must exceed +1.5% to buy
 const BUY_THR_96 = 0.01; // 24-hour log-return must exceed +1% to buy
 const BUY_THR_32_STRONG = 0.03; // 8-hour return over +3% buys even with a negative 24h trend
@@ -177,7 +190,7 @@ class Bot {
     }
 
     if (!held) {
-      if (step >= NO_BUY_AFTER || step < this.guardCoolUntil) return HOLD;
+      if (step >= WINDOW_STEPS - NO_BUY_TAIL || step < this.guardCoolUntil) return HOLD;
       const trendOk = (r32 > BUY_THR_32 && r96 > BUY_THR_96) || r32 > BUY_THR_32_STRONG;
       if (!trendOk) {
         this.confirm.set(a, 0);

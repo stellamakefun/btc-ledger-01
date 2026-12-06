@@ -71,6 +71,20 @@ never rejected for insufficient funds.
 The 6 trades: one small false-breakout buy/sell in the chop (about breakeven),
 then ETH + RAY bought into the Dec 3 rally and held to near the end.
 
+## Second pass (Dec 6 revision)
+
+A 2-line confirmation was tested as a way to enter trends earlier and rejected:
+it lets noise trades through — on the shuffled stress window the score falls to
+0.9612 with 20 trades (vs 1.0042 with 2 trades at 3 lines), and the practice
+score also slips to 1.0321. Faster re-entry after a guard exit, 40% sizing, a
+sharper 2-hour exit (−2%), a lower strong-buy threshold (+2.5%) and a shorter or
+removed end-of-window tail were all tested the same way; none improved the
+practice score without worsening a stress window. So the trading logic is
+unchanged. What changed is the end-of-window tail: it is now expressed as
+`WINDOW_STEPS − NO_BUY_TAIL` (288 − 8) instead of a hardcoded step 280, so it
+tracks the window length rather than assuming it. Practice and stress scores
+after the change are byte-identical to before (1.0373 / 0.9915 / 1.0042).
+
 ## Robustness (why the parameters are not overfit)
 
 The same parameters were run on two stress windows built from the practice data:
